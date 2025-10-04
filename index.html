@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mechanical Pendulum Wall Clock</title>
+<style>
+body {
+  font-family: "Segoe UI", sans-serif;
+  background: #f4f4f9;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+  flex-direction: column;
+  transition: background 0.3s, color 0.3s;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+/* Digital Clock */
+.digital {
+  background: #fff;
+  padding: 30px 50px;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  text-align: center;
+  transition: background 0.3s, color 0.3s;
+}
+#time { font-size: 50px; font-weight: bold; letter-spacing: 3px; }
+#date { margin-top: 10px; font-size: 18px; color: #555; }
+/* Analog Clock */
+.analog-container { position: relative; }
+.analog {
+  width: 300px;
+  height: 300px;
+  border: 12px solid #333;
+  border-radius: 50%;
+  position: relative;
+  background: radial-gradient(circle, #fff 70%, #ddd);
+  box-shadow: 0 0 20px rgba(0,0,0,0.3);
+}
+.center {
+  width: 15px;
+  height: 15px;
+  background: #333;
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+.hand {
+  position: absolute;
+  width: 50%;
+  height: 6px;
+  background: #333;
+  top: 50%;
+  transform-origin: 100%;
+  transform: rotate(90deg);
+  border-radius: 3px;
+}
+.hour { height: 8px; background: #000; width: 35%; z-index: 3; }
+.minute { height: 6px; background: #007BFF; width: 45%; z-index: 2; }
+.second { height: 3px; background: red; width: 48%; z-index: 1; }
+/* Numbers */
+.number { position: absolute; font-size: 20px; font-weight: bold; color: #333; }
+.number1 { top: 20px; left: 200px; } .number2 { top: 65px; left: 245px; }
+.number3 { top: 135px; right: 10px; } .number4 { top: 205px; left: 245px; }
+.number5 { top: 250px; left: 200px; } .number6 { bottom: 5px; left: 142px; }
+.number7 { top: 250px; left: 80px; } .number8 { top: 205px; left: 35px; }
+.number9 { top: 135px; left: 5px; } .number10 { top: 65px; left: 35px; }
+.number11 { top: 20px; left: 80px; } .number12 { top: 0px; left: 138px; }
+/* Pendulum */
+.pendulum-container {
+  width: 8px;
+  height: 150px;
+  background: #555;
+  margin-top: -10px;
+  position: relative;
+  transform-origin: top center;
+  border-radius: 4px;
+}
+.pendulum-ball {
+  width: 25px;
+  height: 25px;
+  background: #333;
+  border-radius: 50%;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 0 10px rgba(0,0,0,0.5);
+}
+/* Dark mode */
+body.dark { background: #181818; color: #f1f1f1; }
+body.dark .digital { background: #242424; color: #f1f1f1; box-shadow: 0 4px 20px rgba(255,255,255,0.1); }
+body.dark .analog { background: radial-gradient(circle, #2a2a2a 70%, #1b1b1b); border-color: #f1f1f1; }
+body.dark .number { color: #f1f1f1; }
+#toggle {
+  padding: 12px 25px;
+  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #007BFF;
+  color: white;
+  transition: 0.3s;
+}
+#toggle:hover { background: #0056b3; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="digital">
+    <div id="time">00:00:00</div>
+    <div id="date">Loading...</div>
+  </div>
+
+  <div class="analog-container">
+    <div class="analog">
+      <div class="hand hour" id="hour"></div>
+      <div class="hand minute" id="minute"></div>
+      <div class="hand second" id="second"></div>
+      <div class="center"></div>
+
+      <div class="number number1">1</div><div class="number number2">2</div>
+      <div class="number number3">3</div><div class="number number4">4</div>
+      <div class="number number5">5</div><div class="number number6">6</div>
+      <div class="number number7">7</div><div class="number number8">8</div>
+      <div class="number number9">9</div><div class="number number10">10</div>
+      <div class="number number11">11</div><div class="number number12">12</div>
+    </div>
+
+    <div class="pendulum-container" id="pendulum">
+      <div class="pendulum-ball"></div>
+    </div>
+  </div>
+</div>
+
+<button id="toggle">🌙 Dark Mode</button>
+
+<script>
+// Tick-tock and chime sounds (use your own mp3 if desired)
+const tick = new Audio("https://actions.google.com/sounds/v1/alarms/analog_watch_alarm_long.ogg");
+const tock = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+const chime = new Audio("https://actions.google.com/sounds/v1/alarms/clock_ticking.ogg");
+
+let tickToggle = true;
+let lastChimeHour = -1;
+let lastHalfHour = false;
+
+// Digital Clock
+function updateDigitalClock(){
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,"0");
+  const m = String(now.getMinutes()).padStart(2,"0");
+  const s = String(now.getSeconds()).padStart(2,"0");
+  document.getElementById("time").textContent = `${h}:${m}:${s}`;
+  document.getElementById("date").textContent = now.toLocaleDateString(undefined,
+    {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+
+// Analog Clock and Pendulum
+function updateAnalogClock(){
+  const now = new Date();
+  const milliseconds = now.getMilliseconds();
+  const seconds = now.getSeconds() + milliseconds / 1000;
+  const minutes = now.getMinutes() + seconds / 60;
+  const hours = now.getHours() + minutes / 60;
+
+  const secDeg = ((seconds/60)*360) + 90;
+  const minDeg = ((minutes/60)*360) + 90;
+  const hourDeg = ((hours/12)*360) + 90;
+
+  document.getElementById("second").style.transform = `rotate(${secDeg}deg)`;
+  document.getElementById("minute").style.transform = `rotate(${minDeg}deg)`;
+  document.getElementById("hour").style.transform = `rotate(${hourDeg}deg)`;
+
+  // Tick-tock
+  if(Math.floor(seconds) !== updateAnalogClock.lastSecond){
+    (tickToggle ? tick : tock).play();
+    tickToggle = !tickToggle;
+    updateAnalogClock.lastSecond = Math.floor(seconds);
+  }
+
+  // Hourly chime
+  if(now.getMinutes() === 0 && now.getSeconds() === 0 && now.getHours() !== lastChimeHour){
+    chime.play();
+    lastChimeHour = now.getHours();
+  }
+
+  // Optional half-hour chime
+  if(now.getMinutes() === 30 && now.getSeconds() === 0 && !lastHalfHour){
+    chime.play();
+    lastHalfHour = true;
+  }
+  if(now.getMinutes() !== 30) lastHalfHour = false;
+
+  // Pendulum swing
+  const swingAngle = 30 * Math.sin(Date.now()/300);
+  document.getElementById("pendulum").style.transform = `rotate(${swingAngle}deg)`;
+}
+
+// Animation loop
+function animate(){
+  updateDigitalClock();
+  updateAnalogClock();
+  requestAnimationFrame(animate);
+}
+animate();
+
+// Dark mode toggle
+const toggleBtn=document.getElementById("toggle");
+toggleBtn.addEventListener("click",()=>{
+  document.body.classList.toggle("dark");
+  toggleBtn.textContent = document.body.classList.contains("dark") ? "☀️ Light Mode" : "🌙 Dark Mode";
+});
+</script>
+</body>
+</html>
